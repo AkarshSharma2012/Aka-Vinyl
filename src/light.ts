@@ -24,8 +24,17 @@ export function startTilt() {
   if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) return
   window.addEventListener('deviceorientation', (e) => {
     if (e.gamma == null || e.beta == null) return
-    gamma = e.gamma
-    beta = e.beta
+    // Express the tilt relative to the screen, so "left" means the screen's left in any orientation.
+    const turn = (screen.orientation?.angle ?? 0) % 360
+    const roll = turn === 90 ? -e.beta : turn === 270 ? e.beta : turn === 180 ? -e.gamma : e.gamma
+    const pitch = turn === 90 ? e.gamma : turn === 270 ? -e.gamma : turn === 180 ? -e.beta : e.beta
+    if (seen && Math.abs(roll - gamma) > 120) {
+      // Crossed a gimbal flip or rotated the screen: take the new pose as neutral.
+      baseG = roll
+      baseB = pitch
+    }
+    gamma = roll
+    beta = pitch
     if (!seen) {
       baseG = gamma
       baseB = beta
@@ -76,8 +85,9 @@ export class LightRig {
     d = Math.atan2(Math.sin(d), Math.cos(d))
     this.az += d * k
     this.elev += (elev - this.elev) * k
-    // Arm sway: a damped spring driven by the phone's roll.
-    const target = dg * 0.006
+    // Arm sway: a damped spring driven by the phone's roll. The arm hangs from its pivot, so it
+    // swings toward the side the phone is lowered on (tilt left, the arm swings left).
+    const target = -dg * 0.005
     this.swayV += ((target - this.sway) * 60 - this.swayV * 7) * dt
     this.sway += this.swayV * dt
     return { az: this.az, elev: this.elev, sway: this.sway }
