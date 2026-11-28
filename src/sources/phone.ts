@@ -18,6 +18,7 @@ interface NativeState {
 interface NowPlayingPlugin {
   hasAccess(): Promise<{ granted: boolean }>
   openAccessSettings(): Promise<void>
+  openAppInfo(): Promise<void>
   getState(): Promise<NativeState>
   command(o: { action: 'play' | 'pause' | 'next' | 'prev' | 'seek'; position?: number }): Promise<void>
   addListener(event: 'state', cb: (s: NativeState) => void): Promise<PluginListenerHandle>

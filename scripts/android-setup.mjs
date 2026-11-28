@@ -19,7 +19,7 @@ if (!manifest.includes('MediaListenerService')) {
         <service
             android:name=".MediaListenerService"
             android:label="@string/app_name"
-            android:exported="false"
+            android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />

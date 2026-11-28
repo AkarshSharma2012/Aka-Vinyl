@@ -166,7 +166,29 @@ public class NowPlayingPlugin extends Plugin {
 
     @PluginMethod
     public void openAccessSettings(PluginCall call) {
-        Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        // Android 11+ can open Aka Vinyl's own switch directly instead of the full list.
+        Intent i = null;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS);
+            i.putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, listener().flattenToString());
+            if (i.resolveActivity(getContext().getPackageManager()) == null) i = null;
+        }
+        if (i == null) i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(i);
+        } catch (Exception e) {
+            Intent list = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
+            list.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(list);
+        }
+        call.resolve();
+    }
+
+    /** App info page, where Android 13+ hides "Allow restricted settings" for apps installed from a file. */
+    @PluginMethod
+    public void openAppInfo(PluginCall call) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getContext().getPackageName()));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(i);
         call.resolve();
