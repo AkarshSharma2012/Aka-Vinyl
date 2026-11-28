@@ -216,9 +216,28 @@ public class NowPlayingPlugin extends Plugin {
                 if (p == null || p < 0) { call.reject("Bad position"); return; }
                 t.seekTo(p);
                 break;
+            case "shuffle":
+            case "repeat":
+                // No standard API for these: press the player's own button if it publishes one.
+                if (!pressCustom(action)) { call.reject("Not supported by this app"); return; }
+                break;
             default: call.reject("Unknown action"); return;
         }
         call.resolve();
+    }
+
+    private boolean pressCustom(String kind) {
+        PlaybackState ps = controller.getPlaybackState();
+        if (ps == null || ps.getCustomActions() == null) return false;
+        for (PlaybackState.CustomAction a : ps.getCustomActions()) {
+            String id = a.getAction() == null ? "" : a.getAction().toLowerCase();
+            String name = a.getName() == null ? "" : a.getName().toString().toLowerCase();
+            if (id.contains(kind) || name.contains(kind)) {
+                controller.getTransportControls().sendCustomAction(a, null);
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

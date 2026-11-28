@@ -24,27 +24,34 @@
         </div>
 
         <nav id="keys" class="keys" aria-label="Controls">
-          <button class="key" data-k="crate" type="button" aria-label="Record crate">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.6" /></svg>
+          <button class="key key-latch" data-k="shuffle" type="button" aria-pressed="false" aria-label="Shuffle">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3.5c2 0 3.2 1 4.5 3l1 2c1.3 2 2.5 3 4.5 3H20M4 17h3.5c1.4 0 2.4-.5 3.3-1.5M13.2 8.5C14 7.5 15 7 16.5 7H20M17.5 4.5 20 7l-2.5 2.5M17.5 12.5 20 15l-2.5 2.5" /></svg>
+            <i class="lamp" aria-hidden="true"></i>
           </button>
           <button class="key" data-k="prev" type="button" aria-label="Previous">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12M18 6l-8 6 8 6z" /></svg>
           </button>
-          <button class="key key-main" data-k="play" type="button" aria-label="Play">
+          <button class="key key-main key-latch" data-k="play" type="button" aria-pressed="false" aria-label="Play">
             <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
             <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12" /></svg>
+            <i class="lamp" aria-hidden="true"></i>
           </button>
           <button class="key" data-k="next" type="button" aria-label="Next">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12M6 6l8 6-8 6z" /></svg>
           </button>
-          <button class="key" data-k="menu" type="button" aria-label="Settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14" /><circle cx="9" cy="8" r="2" /><circle cx="15" cy="16" r="2" /></svg>
+          <button class="key key-latch" data-k="loop" type="button" aria-pressed="false" aria-label="Loop this song">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V9.5A2.5 2.5 0 0 1 7.5 7H18M15.5 4.5 18 7l-2.5 2.5M19 13v1.5a2.5 2.5 0 0 1-2.5 2.5H6M8.5 19.5 6 17l2.5-2.5" /><path class="one" d="M11.3 10.6 12.4 10v4" /></svg>
+            <i class="lamp" aria-hidden="true"></i>
           </button>
         </nav>
         <p class="engrave plate" aria-hidden="true">AKA VINYL</p>
       </section>
 
       <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <button id="menu" class="menu" type="button" aria-pressed="false" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14" /><circle cx="9" cy="8" r="2" /><circle cx="15" cy="16" r="2" /></svg>
+      </button>
     </div>
 
     <section id="crate" class="crate" hidden aria-label="Record crate">

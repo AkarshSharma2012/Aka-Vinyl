@@ -36,6 +36,8 @@ const shots = [
   ['settings', '#settings', P],
   ['crate', '#crate', P],
   ['connect', '#connect', P],
+  ['shatter', '#play&shatter=5200', P],
+  ['shuffle-loop', '#play&latched', P],
 ]
 // Headless Chrome will not shrink a window below ~500px wide, so phone sizes render inside an
 // exact-size frame on a larger page and the screenshot is taken of that page.

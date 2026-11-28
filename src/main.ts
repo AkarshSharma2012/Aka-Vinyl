@@ -9,7 +9,7 @@ import { Surface, buzz, tick, type FeelKind } from './feel'
 import { startTilt, type Light } from './light'
 import { DemoSource } from './sources/demo'
 import { NowPlaying, PhoneSource } from './sources/phone'
-import { positionNow, type PlayState, type Source } from './sources/types'
+import { positionNow, type Modes, type PlayState, type Source } from './sources/types'
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 const native = Capacitor.isNativePlatform()
@@ -39,7 +39,7 @@ const feel = (k: FeelKind) => {
 const hud = $('#hud')
 const deck = new Deck($<HTMLCanvasElement>('#deck'), theme, {
   onDrop(p) {
-    if (!state.track) return
+    if (!state.track || deck.isBroken) return
     const d = state.track.duration
     if (d > 0) source.seek(p * d)
     source.play()
@@ -61,6 +61,13 @@ const deck = new Deck($<HTMLCanvasElement>('#deck'), theme, {
   onTick: (k) => feel(k),
   onScratch(v) {
     if (!preview) surface.update(theme.crackle && state.playing && deck.armOnRecord, v, theme.ticks)
+  },
+  onBreak() {
+    // Held too long: the record shatters and the music stops. It mends itself; the song stays paused.
+    feel('shatter')
+    if (state.playing) source.pause()
+    scrubBase = null
+    flash('You broke it. Hang on\u2026')
   },
   onLayout: placeHud,
   onLight: shareLight,
@@ -111,18 +118,50 @@ keys.addEventListener('click', (e) => {
   if (!k) return
   if (e.detail === 0) feel('press') // keyboard activation
   const a = k.dataset.k
-  if (a === 'menu') settings.open()
-  else if (a === 'crate') crate.open()
+  if (a === 'shuffle') setMode({ shuffle: !modes.shuffle })
+  else if (a === 'loop') setMode({ loop: !modes.loop })
   else if (a === 'next') source.next()
   else if (a === 'prev') source.prev()
   else togglePlay()
 })
+
+// Shuffle and loop are latching keys: one press locks them down, the next releases them.
+const MODE_KEY = 'akavinyl.modes'
+let modes: Modes = (() => {
+  try {
+    const m = JSON.parse(localStorage.getItem(MODE_KEY) || '{}')
+    return { shuffle: m.shuffle === true, loop: m.loop === true }
+  } catch {
+    return { shuffle: false, loop: false }
+  }
+})()
+function setMode(patch: Partial<Modes>) {
+  modes = { ...modes, ...patch }
+  if (!preview) localStorage.setItem(MODE_KEY, JSON.stringify(modes))
+  source.setModes(modes)
+  showModes()
+  if (patch.shuffle !== undefined) flash(modes.shuffle ? 'Shuffle on' : 'Shuffle off')
+  if (patch.loop !== undefined) flash(modes.loop ? 'Looping this song' : 'Loop off')
+}
+function showModes() {
+  $('.key[data-k="shuffle"]').setAttribute('aria-pressed', String(modes.shuffle))
+  $('.key[data-k="loop"]').setAttribute('aria-pressed', String(modes.loop))
+}
+showModes()
+
+// Settings: the round button in the top-left corner. It stays pushed in while the sheet is open.
+const menuBtn = $('#menu')
+menuBtn.addEventListener('pointerdown', () => feel('press'))
+menuBtn.addEventListener('click', () => settings.open())
+new MutationObserver(() => menuBtn.setAttribute('aria-pressed', String(!$('#sheet').hidden))).observe($('#sheet'), { attributes: true, attributeFilter: ['hidden'] })
 
 function togglePlay() {
   if (!state.track) return
   if (state.playing) {
     source.pause()
     deck.park()
+  } else if (deck.isBroken) {
+    flash('Wait for the record to come back together')
   } else if (theme.needleToPlay && !deck.armOnRecord) {
     flash('Drop the needle on the record to play')
   } else source.play()
@@ -236,6 +275,7 @@ function render() {
   led.classList.toggle('on', state.playing)
   document.body.classList.toggle('playing', state.playing)
   playKey.setAttribute('aria-label', state.playing ? 'Pause' : 'Play')
+  playKey.setAttribute('aria-pressed', String(state.playing))
   grant.hidden = !(native && sourceId === 'phone' && !granted)
   deck.hasTrack = !!t
   if (t && t.id + (t.art ?? '').length !== artFor) {
@@ -286,6 +326,7 @@ async function switchSource(id: 'demo' | 'phone') {
     source = new DemoSource()
     await source.start(onState)
   }
+  source.setModes(modes)
   render()
   settings.render()
 }
@@ -341,6 +382,12 @@ void switchSource(sourceId).then(() => {
   if (h.has('crate')) crate.open()
   if (h.has('play') && !preview) source.play()
   if (h.has('connect')) showConnect(true)
+  if (h.has('shatter')) setTimeout(() => deck.breakNow(), Number(h.get('shatter')) || 400)
+  if (h.has('latched') && preview === false) {
+    modes = { shuffle: true, loop: true }
+    source.setModes(modes)
+    showModes()
+  }
 })
 requestAnimationFrame(loop)
 
@@ -359,4 +406,6 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') source.prev()
   else if (e.key === 'm') settings.open()
   else if (e.key === 'c') crate.open()
+  else if (e.key === 's') setMode({ shuffle: !modes.shuffle })
+  else if (e.key === 'l') setMode({ loop: !modes.loop })
 })

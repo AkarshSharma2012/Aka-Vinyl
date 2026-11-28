@@ -1,7 +1,7 @@
 // Built-in demo record: three original procedural pieces synthesised with Web Audio, so the
 // player works with zero setup (and on the web demo). Every step is derived from a seed, so
 // seeking is exact: the scheduler simply restarts from the step at the new position.
-import type { PlayState, Source, Track } from './types'
+import type { Modes, PlayState, Source, Track } from './types'
 import { FONT_WIDE } from '../vinyl'
 
 interface Piece {
@@ -200,13 +200,27 @@ export class DemoSource implements Source {
     this.closeSession()
     this.playing = false
     this.pos = 0
-    if (this.i < this.tracks.length - 1) {
+    if (this.modes.loop) {
+      this.play()
+    } else if (this.modes.shuffle && this.tracks.length > 1) {
+      this.i = this.randomOther()
+      this.play()
+    } else if (this.i < this.tracks.length - 1) {
       this.i++
       this.play()
     } else {
       this.i = 0
       this.publish()
     }
+  }
+
+  private modes: Modes = { shuffle: false, loop: false }
+  setModes(m: Modes) {
+    this.modes = { ...m }
+  }
+  private randomOther() {
+    const j = Math.floor(Math.random() * (this.tracks.length - 1))
+    return j >= this.i ? j + 1 : j
   }
 
   play() {
@@ -243,7 +257,7 @@ export class DemoSource implements Source {
   }
 
   next() {
-    this.load(this.i + 1, true)
+    this.load(this.modes.shuffle && this.tracks.length > 1 ? this.randomOther() : this.i + 1, true)
   }
 
   prev() {

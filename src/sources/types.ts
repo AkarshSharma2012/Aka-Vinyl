@@ -17,6 +17,12 @@ export interface PlayState {
   app: string // e.g. "Spotify", "Demo"
 }
 
+export interface Modes {
+  shuffle: boolean
+  /** Repeat the current song. */
+  loop: boolean
+}
+
 export interface Source {
   readonly id: string
   start(onState: (s: PlayState) => void): Promise<void>
@@ -26,6 +32,7 @@ export interface Source {
   next(): void
   prev(): void
   seek(seconds: number): void
+  setModes(m: Modes): void
 }
 
 export function positionNow(s: PlayState): number {
