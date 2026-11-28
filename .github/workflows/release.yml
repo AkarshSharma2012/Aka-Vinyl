@@ -1,0 +1,124 @@
+# Builds the signed Android APK and publishes it with the download site to GitHub Pages.
+# Needs secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'native/**', 'public/**', 'site/**', 'index.html', 'package*.json', 'capacitor.config.ts', 'vite.config.ts', 'scripts/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Apply native code and signing
+        run: node scripts/android-setup.mjs
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Restore signing key
+        run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.p12"
+
+      - name: Build signed APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.p12
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: akavinyl
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+
+      - name: Check APK is signed
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs "$APK" | head -3
+          cp "$APK" aka-vinyl.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: aka-vinyl.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist
+          if-no-files-found: error
+
+  pages:
+    needs: apk
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache-bust site assets
+        run: sed -i "s/__V__/${{ github.run_number }}/g" site/index.html
+
+      - name: Check site scripts parse
+        run: for f in site/*.js; do node --check "$f"; done
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+          path: site
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: site/app
+
+      - name: Write site config
+        run: |
+          SIZE=$(du -m site/aka-vinyl.apk | cut -f1)
+          cat > site/config.js <<EOF
+          window.SP_APK = { file: 'aka-vinyl.apk?v=${{ github.run_number }}', version: '1.0.${{ github.run_number }}', sizeMb: $SIZE }
+          EOF
+          echo '{"version":"1.0.${{ github.run_number }}"}' > site/version.json
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
