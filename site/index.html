@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Aka Vinyl · a record player for whatever your phone is playing</title>
+  <meta name="description" content="Aka Vinyl turns your phone into a machined record player for Spotify, YouTube Music and every other app. Free, open source, no paywalls." />
+  <meta name="theme-color" content="#e6e8eb" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css?v=__V__" />
+  <script src="config.js?v=__V__"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><img src="favicon.svg" alt="" width="28" height="28" /><span>AKA VINYL</span></a>
+    <a class="ghost" href="app/">Try it in the browser</a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="copy">
+        <p class="eyebrow">For Android / Free / Open source</p>
+        <h1>A record player for whatever your phone is playing.</h1>
+        <p class="lede">Aka Vinyl shows the song from any music app as a record turning on a machined deck. Drop the needle to play, spin the record backwards to rewind, flick through a crate of pressings, and tune every surface until it's yours.</p>
+        <div class="cta">
+          <a id="apk-link" class="primary" href="aka-vinyl.apk" download>Download for Android</a>
+          <a class="secondary" href="app/">Open the live demo</a>
+        </div>
+        <p id="apk-meta" class="meta">APK / Android 7+</p>
+      </div>
+      <div class="frame">
+        <iframe src="app/" title="Aka Vinyl live demo" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <section class="features" aria-labelledby="f-h">
+      <h2 id="f-h" class="engrave">What it does</h2>
+      <dl>
+        <div><dt>Follows any player</dt><dd>Spotify, YouTube Music, Apple Music, Tidal, podcasts, anything with media controls. The right song and cover, with no account to link.</dd></div>
+        <div><dt>Real physics</dt><dd>Grab the record and spin it either way to scrub. A sprung tonearm that lifts and lands, a platter that spins up and coasts down at 33&#8531;, 45 or 78.</dd></div>
+        <div><dt>Real light</dt><dd>Reflections follow the sun through the day, or a light you place. Tilt the phone and the shadows and grooves move with it.</dd></div>
+        <div><dt>Yours to tune</dt><dd>Body finish, metal, keys, grip, layout, lettering, sounds and ten vinyl pressings, all with a live preview. Nothing is locked.</dd></div>
+      </dl>
+    </section>
+
+    <section class="install" aria-labelledby="i-h">
+      <h2 id="i-h" class="engrave">Install</h2>
+      <ol>
+        <li>Tap <b>Download for Android</b>. If the browser warns about the file, choose <b>Download anyway</b>.</li>
+        <li>Open <code>aka-vinyl.apk</code>. If asked, allow your browser to <b>install unknown apps</b>.</li>
+        <li>Tap <b>Install</b>. If Play Protect asks, choose <b>Install anyway</b> (it isn't on the Play Store).</li>
+        <li>Open Aka Vinyl, go to <b>Settings &rarr; Source</b> and allow notification access so it can see what's playing.</li>
+      </ol>
+      <p class="muted">Aka Vinyl only reads the current track from the system's media controls. It never reads your notifications, never connects to the internet, and keeps your settings on your phone.</p>
+    </section>
+  </main>
+
+  <footer class="foot">Aka Vinyl is free and open source under the MIT licence. It is an independent project and is not affiliated with any other music or vinyl app.</footer>
+  <script src="site.js?v=__V__"></script>
+</body>
+</html>
