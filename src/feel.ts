@@ -3,7 +3,7 @@
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Capacitor } from '@capacitor/core'
 
-export type FeelKind = 'press' | 'release' | 'detent' | 'drop' | 'lift' | 'flip'
+export type FeelKind = 'press' | 'release' | 'detent' | 'drop' | 'lift' | 'flip' | 'crack' | 'mend' | 'shatter'
 
 let ctx: AudioContext | null = null
 let noise: AudioBuffer | null = null
@@ -72,6 +72,19 @@ export function tick(kind: FeelKind, on: boolean) {
       burst(c, t, 2400, 1, 0.08, 0.12)
     } else if (kind === 'lift') {
       burst(c, t, 1800, 2, 0.1, 0.06)
+    } else if (kind === 'crack') {
+      // Vinyl starting to give: a tight creak.
+      burst(c, t, 4200, 10, 0.18, 0.04)
+      burst(c, t + 0.05, 3100, 12, 0.12, 0.05)
+    } else if (kind === 'shatter') {
+      // Snap and scatter: a sharp crack, a thump, then pieces skittering.
+      burst(c, t, 3000, 1.2, 0.6, 0.08)
+      thump(c, t, 160, 50, 0.5, 0.18)
+      for (let i = 0; i < 9; i++) burst(c, t + 0.06 + Math.random() * 0.45, 2500 + Math.random() * 4500, 6, 0.05 + Math.random() * 0.08, 0.02)
+    } else if (kind === 'mend') {
+      // Pieces clicking back into place.
+      for (let i = 0; i < 4; i++) burst(c, t + i * 0.05, 5200, 6, 0.1, 0.015)
+      thump(c, t + 0.2, 200, 120, 0.12, 0.06)
     }
   } catch {
     /* audio unavailable */
@@ -81,10 +94,10 @@ export function tick(kind: FeelKind, on: boolean) {
 export function buzz(kind: FeelKind, on: boolean) {
   if (!on || kind === 'release') return
   if (native) {
-    const style = kind === 'drop' || kind === 'press' ? ImpactStyle.Medium : ImpactStyle.Light
+    const style = kind === 'drop' || kind === 'press' ? ImpactStyle.Medium : kind === 'shatter' ? ImpactStyle.Heavy : ImpactStyle.Light
     void Haptics.impact({ style }).catch(() => {})
   } else if ('vibrate' in navigator) {
-    navigator.vibrate(kind === 'drop' ? 18 : kind === 'press' ? 10 : 4)
+    navigator.vibrate(kind === 'shatter' ? [30, 40, 20] : kind === 'drop' ? 18 : kind === 'press' ? 10 : 4)
   }
 }
 

@@ -41,11 +41,30 @@ export interface DeckEvents {
   onLift(): void
   onScrub(seconds: number | null): void
   onSeek(seconds: number): void
-  onTick(kind: 'drop' | 'detent' | 'lift'): void
+  onTick(kind: 'drop' | 'detent' | 'lift' | 'crack' | 'mend'): void
   onScratch(v: number): void
   onLayout(l: Layout): void
   onLight(l: Light): void
+  /** The record was held still too long and shattered. */
+  onBreak(): void
 }
+
+interface Shard {
+  pts: { x: number; y: number }[]
+  c: { x: number; y: number }
+  v: { x: number; y: number }
+  spin: number
+  lift: number
+}
+interface Cut {
+  /** Polar points from the spindle out to the rim. */
+  pts: { r: number; a: number }[]
+}
+
+const BREAK_HOLD = 900 // ms of holding the record still before it gives
+const CRACK_FROM = 350 // ms when the first hairline cracks show
+const BREAK_FLY = 1.25 // s the shards scatter
+const BREAK_MEND = 2.35 // s by which they have flown back together
 
 const TAU = Math.PI * 2
 const PIV = { x: 1.22, y: -0.88 } // tonearm pivot, in record radii from the spindle
@@ -54,7 +73,7 @@ const HEAD = 0.17
 const HEAD_ANGLE = 0.34
 const REST = -0.1 // swing at rest; tube angle = PI/2 + swing
 const MAXS = 0.9
-const SECONDS_PER_TURN = 5
+const SECONDS_PER_TURN = 12
 const PLATTER = 1.035
 
 const speedOf = (rpm: number) => ((rpm === 33 ? 100 / 3 : rpm) / 60) * TAU
@@ -73,8 +92,11 @@ export class Deck {
   private liftV = 0
   private holdUntil = 0
   private dragArm: { id: number; off: number } | null = null
-  private dragRec: { id: number; last: number; t: number; v: number } | null = null
+  private dragRec: { id: number; last: number; t: number; v: number; t0: number; x0: number; y0: number; moved: boolean } | null = null
   private scrub: { slip: number; settle: number; det: number } | null = null
+  private cuts: Cut[] = []
+  private shards: Shard[] = []
+  private broken: { t: number; angle: number } | null = null
   private tex: HTMLCanvasElement | null = null
   private texKey = ''
   private fallbackArt: { key: string; c: HTMLCanvasElement } | null = null
@@ -113,6 +135,15 @@ export class Deck {
 
   get armOnRecord() {
     return this.rAt(this.s) < 0.985
+  }
+
+  get isBroken() {
+    return !!this.broken
+  }
+
+  /** Break the record now (used by the #shatter screenshot hash). */
+  breakNow() {
+    this.shatter(performance.now())
   }
 
   /** Swing the arm home (paused from a key, or by the music app). */
@@ -170,10 +201,11 @@ export class Deck {
     } else {
       // The whole record is visible in front of its sleeve, ~40% of the width, centred vertically.
       // The arm assembly is turned so the counterweight sits beside the record, not above it.
+      // A narrow left gutter keeps the settings button clear of the sleeve.
       const rot = 0.36
       const avail = H - i.top - i.bottom - 2 * m
-      const R = Math.min(W * 0.2, avail / 2.1)
-      const x0 = i.left + m + 8
+      const R = Math.min(W * 0.19, avail / 2.1)
+      const x0 = i.left + 64
       const cy = (i.top + H - i.bottom) / 2
       const sleeve = this.theme.sleeve ? { x: x0, y: cy - 1.04 * R, s: 2.08 * R } : null
       const cx = sleeve ? x0 + 1.04 * R + 0.36 * R : x0 + R * PLATTER
@@ -201,7 +233,7 @@ export class Deck {
   private hitArm(u: { x: number; y: number }) {
     const th = Math.PI / 2 + this.s
     for (let k = 0.1; k <= 1.001; k += 0.05) {
-      if (Math.hypot(PIV.x + TUBE * k * Math.cos(th) - u.x, PIV.y + TUBE * k * Math.sin(th) - u.y) < 0.1) return true
+      if (Math.hypot(PIV.x + TUBE * k * Math.cos(th) - u.x, PIV.y + TUBE * k * Math.sin(th) - u.y) < 0.12) return true
     }
     const n = this.needle(this.s)
     return Math.hypot(n.x - u.x, n.y - u.y) < 0.14
@@ -210,7 +242,9 @@ export class Deck {
   private bind() {
     const c = this.canvas
     c.addEventListener('pointerdown', (e) => {
-      const u = this.unit(this.local(e))
+      if (this.broken) return
+      const p = this.local(e)
+      const u = this.unit(p)
       if (this.hitArm(u)) {
         const a = Math.atan2(u.y - PIV.y, u.x - PIV.x) - Math.PI / 2
         this.dragArm = { id: e.pointerId, off: this.s - a }
@@ -219,20 +253,24 @@ export class Deck {
         return
       }
       if (Math.hypot(u.x, u.y) < 1) {
-        this.dragRec = { id: e.pointerId, last: Math.atan2(u.y, u.x), t: performance.now(), v: 0 }
+        const now = performance.now()
+        this.dragRec = { id: e.pointerId, last: Math.atan2(u.y, u.x), t: now, v: 0, t0: now, x0: p.x, y0: p.y, moved: false }
         if (this.hasTrack && !this.scrub) this.scrub = { slip: 0, settle: 0, det: 0 }
         if (this.scrub) this.scrub.settle = 0
         this.omega = 0
+        this.cuts = makeCuts()
         c.setPointerCapture(e.pointerId)
       }
     })
     c.addEventListener('pointermove', (e) => {
-      const u = this.unit(this.local(e))
+      const p = this.local(e)
+      const u = this.unit(p)
       if (this.dragArm && e.pointerId === this.dragArm.id) {
         const a = Math.atan2(u.y - PIV.y, u.x - PIV.x) - Math.PI / 2 + this.dragArm.off
         this.s = Math.min(MAXS, Math.max(REST - 0.06, a))
         this.sV = 0
       } else if (this.dragRec && e.pointerId === this.dragRec.id) {
+        if (!this.dragRec.moved && Math.hypot(p.x - this.dragRec.x0, p.y - this.dragRec.y0) > 9) this.dragRec.moved = true
         const a = Math.atan2(u.y, u.x)
         let d = a - this.dragRec.last
         d = Math.atan2(Math.sin(d), Math.cos(d))
@@ -259,8 +297,16 @@ export class Deck {
         }
       } else if (this.dragRec && e.pointerId === this.dragRec.id) {
         const idle = performance.now() - this.dragRec.t > 80
+        const moved = this.dragRec.moved
         this.omega = idle ? 0 : Math.max(-45, Math.min(45, this.dragRec.v))
         this.dragRec = null
+        if (!moved && this.scrub) {
+          // A tap is not a scrub.
+          this.scrub = null
+          this.ev.onScrub(null)
+        }
+        // Let go without a flick: commit the seek now instead of waiting for the platter.
+        if (this.scrub && Math.abs(this.omega) < 1.5) this.commitScrub()
       }
     }
     c.addEventListener('pointerup', end)
@@ -280,25 +326,32 @@ export class Deck {
 
   private step(dt: number, now: number) {
     const t = this.theme
-    const motor = this.playing ? speedOf(t.rpm) : 0
+    const motor = this.playing && !this.broken ? speedOf(t.rpm) : 0
     let rel = 0
+    // Held still long enough, the record gives way.
+    if (this.dragRec && !this.dragRec.moved && now - this.dragRec.t0 > BREAK_HOLD) this.shatter(now)
+    if (this.broken) {
+      const age = (now - this.broken.t) / 1000
+      if (age > BREAK_MEND + 0.1) {
+        this.broken = null
+        this.shards = []
+        this.ev.onTick('mend')
+      }
+    }
     if (this.dragRec) {
+      // A held record stops the groove under the needle, so the song falls behind the motor.
       if (this.scrub) this.scrub.slip -= motor * dt
       if (now - this.dragRec.t > 60) this.dragRec.v *= Math.exp(-dt * 12)
       rel = (this.dragRec.v - motor) / speedOf(33)
     } else {
       const torque = this.playing ? 3 * t.motion : 0.7
       this.omega += (motor - this.omega) * (1 - Math.exp(-dt * torque))
-      this.angle += this.omega * dt
+      if (!this.broken) this.angle += this.omega * dt
       if (this.scrub) {
         this.scrub.slip += (this.omega - motor) * dt
         rel = (this.omega - motor) / speedOf(33)
         this.scrub.settle = Math.abs(this.omega - motor) < 0.5 ? this.scrub.settle + dt : 0
-        if (this.scrub.settle > 0.12) {
-          this.ev.onSeek((this.scrub.slip / TAU) * SECONDS_PER_TURN)
-          this.ev.onScrub(null)
-          this.scrub = null
-        }
+        if (this.scrub.settle > 0.12) this.commitScrub()
       }
     }
     if (this.scrub) {
@@ -314,8 +367,8 @@ export class Deck {
 
     // Tonearm: tracks the groove while playing, waits briefly after a drop, else goes home.
     if (!this.dragArm) {
-      if (this.hasTrack && this.playing) this.sTarget = this.sFor(GROOVE_OUT - (GROOVE_OUT - GROOVE_IN) * this.progress)
-      else if (now > this.holdUntil) this.sTarget = REST
+      if (this.hasTrack && this.playing && !this.broken) this.sTarget = this.sFor(GROOVE_OUT - (GROOVE_OUT - GROOVE_IN) * this.progress)
+      else if (now > this.holdUntil || this.broken) this.sTarget = REST
       const stiff = 45 * t.motion
       this.sV += (-stiff * (this.s - this.sTarget) - 2 * Math.sqrt(stiff) * this.sV) * dt
       this.s += this.sV * dt
@@ -325,6 +378,122 @@ export class Deck {
     this.liftV += (-160 * (this.lift - liftTarget) - 2 * Math.sqrt(160) * this.liftV) * dt
     this.lift = Math.max(0, Math.min(1.1, this.lift + this.liftV * dt))
     if (was > 0.25 && this.lift <= 0.25 && this.armOnRecord) this.ev.onTick('drop')
+  }
+
+  // ---------- breaking ----------
+  private crackTicked = false
+
+  private commitScrub() {
+    if (!this.scrub) return
+    const secs = (this.scrub.slip / TAU) * SECONDS_PER_TURN
+    // Ignore an accidental nudge; anything bigger is a seek.
+    if (Math.abs(secs) > 0.8) this.ev.onSeek(secs)
+    this.ev.onScrub(null)
+    this.scrub = null
+  }
+
+  /** Shatter the record into its pre-planned wedges; they scatter, then fly back together. */
+  private shatter(now: number) {
+    if (this.broken) return
+    const cuts = this.cuts.length ? this.cuts : makeCuts()
+    this.shards = cuts.map((cut, i) => {
+      const next = cuts[(i + 1) % cuts.length]
+      const a0 = cut.pts[cut.pts.length - 1].a
+      let a1 = next.pts[next.pts.length - 1].a
+      while (a1 <= a0) a1 += TAU
+      const pts: { x: number; y: number }[] = []
+      for (const p of cut.pts) pts.push({ x: Math.cos(p.a) * p.r, y: Math.sin(p.a) * p.r })
+      for (let a = a0; a < a1; a += 0.08) pts.push({ x: Math.cos(a) * 1.0, y: Math.sin(a) * 1.0 })
+      for (let k = next.pts.length - 1; k >= 0; k--) {
+        const p = next.pts[k]
+        pts.push({ x: Math.cos(p.a) * p.r, y: Math.sin(p.a) * p.r })
+      }
+      const mid = (a0 + a1) / 2
+      const c = { x: Math.cos(mid) * 0.55, y: Math.sin(mid) * 0.55 }
+      const speed = 0.35 + Math.random() * 0.45
+      return { pts, c, v: { x: Math.cos(mid) * speed, y: Math.sin(mid) * speed }, spin: (Math.random() - 0.5) * 1.6, lift: 0.02 + Math.random() * 0.05 }
+    })
+    this.broken = { t: now, angle: this.angle }
+    this.dragRec = null
+    this.scrub = null
+    this.omega = 0
+    this.ev.onScrub(null)
+    this.ev.onBreak()
+  }
+
+  /** Hairline cracks that grow while the record is held still. */
+  private drawCracks(cx: number, cy: number, R: number, k: number) {
+    const g = this.g
+    g.save()
+    g.translate(cx, cy)
+    g.rotate(this.angle)
+    g.lineCap = 'round'
+    g.lineJoin = 'round'
+    for (const cut of this.cuts) {
+      const n = Math.max(2, Math.ceil(cut.pts.length * k))
+      g.beginPath()
+      for (let i = 0; i < n; i++) {
+        const p = cut.pts[i]
+        const x = Math.cos(p.a) * p.r * R
+        const y = Math.sin(p.a) * p.r * R
+        i ? g.lineTo(x, y) : g.moveTo(x, y)
+      }
+      g.strokeStyle = 'rgba(0,0,0,0.55)'
+      g.lineWidth = Math.max(1.2, R * 0.008)
+      g.stroke()
+      g.strokeStyle = 'rgba(255,255,255,0.55)'
+      g.lineWidth = Math.max(0.6, R * 0.003)
+      g.stroke()
+    }
+    g.restore()
+  }
+
+  private drawShards(cx: number, cy: number, R: number, now: number) {
+    const g = this.g
+    const b = this.broken!
+    const age = (now - b.t) / 1000
+    // Out fast with a little bounce, hang, then a magnetic snap back together.
+    const f = age < BREAK_FLY ? 1 - Math.pow(1 - Math.min(1, age / 0.55), 3) : 1 - easeInOut(Math.min(1, (age - BREAK_FLY) / (BREAK_MEND - BREAK_FLY)))
+    for (const s of this.shards) {
+      const ox = s.v.x * f
+      const oy = s.v.y * f
+      const rot = s.spin * f
+      const path = (q: CanvasRenderingContext2D) => {
+        q.beginPath()
+        s.pts.forEach((p, i) => {
+          // rotate the shard about its own centre, then move it out
+          const dx = p.x - s.c.x
+          const dy = p.y - s.c.y
+          const x = s.c.x + ox + dx * Math.cos(rot) - dy * Math.sin(rot)
+          const y = s.c.y + oy + dx * Math.sin(rot) + dy * Math.cos(rot)
+          const ca = Math.cos(b.angle)
+          const sa = Math.sin(b.angle)
+          const X = cx + (x * ca - y * sa) * R
+          const Y = cy + (x * sa + y * ca) * R
+          i ? q.lineTo(X, Y) : q.moveTo(X, Y)
+        })
+        q.closePath()
+      }
+      this.shade(0.012 + s.lift * f, 0.02, 0.6, path)
+      g.save()
+      path(g)
+      g.clip()
+      // Map the record texture onto the moved shard.
+      g.translate(cx, cy)
+      g.rotate(b.angle)
+      g.translate(s.c.x * R + ox * R, s.c.y * R + oy * R)
+      g.rotate(rot)
+      g.translate(-s.c.x * R, -s.c.y * R)
+      if (this.tex) g.drawImage(this.tex, -R, -R, R * 2, R * 2)
+      g.restore()
+      // Fresh broken edge catches the light.
+      g.save()
+      path(g)
+      g.strokeStyle = `rgba(255,255,255,${(0.35 * f).toFixed(3)})`
+      g.lineWidth = 1
+      g.stroke()
+      g.restore()
+    }
   }
 
   // ---------- drawing ----------
@@ -390,15 +559,30 @@ export class Deck {
     }
 
     // Record, with its own thin shadow onto the platter.
-    this.shade(0.012, 0.015, 0.6, (s) => circle(s, cx, cy, R))
     this.buildTexture()
-    if (this.tex) {
-      g.save()
-      g.translate(cx, cy)
-      g.rotate(this.angle)
-      g.drawImage(this.tex, -R, -R, R * 2, R * 2)
-      g.restore()
-      lightRecord(g, cx, cy, R, this.light, t.finish, t.record)
+    const now = performance.now()
+    if (this.broken) {
+      this.drawShards(cx, cy, R, now)
+    } else {
+      this.shade(0.012, 0.015, 0.6, (s) => circle(s, cx, cy, R))
+      if (this.tex) {
+        g.save()
+        g.translate(cx, cy)
+        g.rotate(this.angle)
+        g.drawImage(this.tex, -R, -R, R * 2, R * 2)
+        g.restore()
+        lightRecord(g, cx, cy, R, this.light, t.finish, t.record)
+      }
+      if (this.dragRec && !this.dragRec.moved) {
+        const held = now - this.dragRec.t0
+        if (held > CRACK_FROM) {
+          if (!this.crackTicked) {
+            this.crackTicked = true
+            this.ev.onTick('crack')
+          }
+          this.drawCracks(cx, cy, R, (held - CRACK_FROM) / (BREAK_HOLD - CRACK_FROM))
+        }
+      } else this.crackTicked = false
     }
 
     // Spindle and clamp.
@@ -494,9 +678,7 @@ export class Deck {
     g.fill()
     g.strokeStyle = rgba('#000000', 0.3)
     g.stroke()
-    g.fillStyle = t.accent
-    circle(g, px, py, R * 0.014)
-    g.fill()
+    neon(g, px, py, R * 0.016, t.accent, this.playing)
   }
 
   private armShape(g: CanvasRenderingContext2D, px: number, py: number, th: number, R: number, paint: boolean, az: number, metal = '#000', dark = '#000') {
@@ -519,44 +701,43 @@ export class Deck {
     g.scale(R, R)
     g.lineWidth = 1 / R
     // Counterweight with knurled grip rings.
-    g.fillStyle = cyl(0.075, dark)
-    rrect(g, -0.4, -0.075, 0.22, 0.15, 0.02)
+    g.fillStyle = cyl(0.09, dark)
+    rrect(g, -0.44, -0.09, 0.25, 0.18, 0.025)
     g.fill()
     if (paint) {
       g.strokeStyle = 'rgba(0,0,0,0.35)'
-      for (let x = -0.385; x < -0.19; x += 0.014) {
+      for (let x = -0.425; x < -0.2; x += 0.014) {
         g.beginPath()
-        g.moveTo(x, -0.072)
-        g.lineTo(x, 0.072)
+        g.moveTo(x, -0.087)
+        g.lineTo(x, 0.087)
         g.stroke()
       }
     }
-    // Tube.
-    g.fillStyle = cyl(0.02, metal)
-    rrect(g, -0.2, -0.02, TUBE + 0.22, 0.04, 0.02)
+    // Tube: a beefy machined rod with a collar where it meets the headshell.
+    g.fillStyle = cyl(0.036, metal)
+    rrect(g, -0.21, -0.036, TUBE + 0.23, 0.072, 0.036)
+    g.fill()
+    g.fillStyle = cyl(0.046, metal)
+    rrect(g, TUBE - 0.09, -0.046, 0.07, 0.092, 0.012)
     g.fill()
     // Headshell at its offset angle, cartridge and stylus.
     g.translate(TUBE, 0)
     g.rotate(HEAD_ANGLE)
-    g.fillStyle = paint ? mix(t.trim, '#000000', 0.25) : '#000'
-    rrect(g, -0.03, -0.045, HEAD + 0.08, 0.09, 0.02)
+    g.fillStyle = paint ? cyl(0.055, mix(t.trim, '#000000', 0.25)) : '#000'
+    rrect(g, -0.03, -0.055, HEAD + 0.09, 0.11, 0.022)
     g.fill()
     g.fillStyle = paint ? mix(t.ink, '#000000', 0.5) : '#000'
-    rrect(g, HEAD - 0.06, -0.032, 0.09, 0.064, 0.01)
+    rrect(g, HEAD - 0.065, -0.038, 0.1, 0.076, 0.012)
     g.fill()
     // Finger lift.
     g.strokeStyle = paint ? metal : '#000'
-    g.lineWidth = 0.018
+    g.lineWidth = 0.024
     g.lineCap = 'round'
     g.beginPath()
-    g.moveTo(HEAD + 0.04, -0.04)
-    g.lineTo(HEAD + 0.1, -0.1)
+    g.moveTo(HEAD + 0.04, -0.05)
+    g.lineTo(HEAD + 0.11, -0.12)
     g.stroke()
-    if (paint) {
-      g.fillStyle = t.accent
-      circle(g, HEAD, 0, 0.014)
-      g.fill()
-    }
+    if (paint) neon(g, HEAD, 0, 0.016, t.accent, this.playing)
     g.restore()
   }
 }
@@ -564,6 +745,64 @@ export class Deck {
 function circle(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
   g.beginPath()
   g.arc(x, y, r, 0, TAU)
+}
+
+function easeInOut(x: number) {
+  return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2
+}
+
+/** A small neon lamp behind glass: white-hot core, coloured gas, soft bloom. Dim when off. */
+function neon(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, lit: boolean) {
+  g.save()
+  if (lit) {
+    const bloom = g.createRadialGradient(x, y, 0, x, y, r * 3.2)
+    bloom.addColorStop(0, rgba(color, 0.55))
+    bloom.addColorStop(1, rgba(color, 0))
+    g.fillStyle = bloom
+    circle(g, x, y, r * 3.2)
+    g.fill()
+  }
+  const core = g.createRadialGradient(x - r * 0.25, y - r * 0.25, 0, x, y, r)
+  if (lit) {
+    core.addColorStop(0, '#ffffff')
+    core.addColorStop(0.35, mix(color, '#ffffff', 0.55))
+    core.addColorStop(1, color)
+  } else {
+    core.addColorStop(0, mix(color, '#ffffff', 0.25))
+    core.addColorStop(1, mix(color, '#000000', 0.55))
+  }
+  g.fillStyle = core
+  circle(g, x, y, r)
+  g.fill()
+  // Glass bezel.
+  g.strokeStyle = 'rgba(0,0,0,0.45)'
+  g.lineWidth = Math.max(0.004, r * 0.22)
+  g.stroke()
+  g.restore()
+}
+
+/** Jagged crack lines from near the spindle to the rim, evenly spread with some wander. */
+function makeCuts(): Cut[] {
+  const n = 6 + Math.floor(Math.random() * 3)
+  const base = Math.random() * TAU
+  const cuts: Cut[] = []
+  for (let i = 0; i < n; i++) {
+    let a = base + (i / n) * TAU + (Math.random() - 0.5) * 0.35
+    const pts = [{ r: 0.04, a }]
+    for (let r = 0.12; r < 1; r += 0.1 + Math.random() * 0.06) {
+      a += (Math.random() - 0.5) * 0.22
+      pts.push({ r, a })
+    }
+    pts.push({ r: 1.0, a: a + (Math.random() - 0.5) * 0.1 })
+    cuts.push({ pts })
+  }
+  // Rim points must increase so neighbouring wedges meet without overlap.
+  for (let i = 1; i < cuts.length; i++) {
+    const prev = cuts[i - 1].pts[cuts[i - 1].pts.length - 1].a
+    const last = cuts[i].pts[cuts[i].pts.length - 1]
+    while (last.a <= prev + 0.2) last.a += 0.05
+  }
+  return cuts
 }
 
 function rrect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
