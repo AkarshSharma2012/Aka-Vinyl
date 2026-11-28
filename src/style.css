@@ -46,6 +46,10 @@
 * {
   box-sizing: border-box;
 }
+/* Overlays use display:grid/flex; without this a hidden one still covers the deck and eats touches. */
+[hidden] {
+  display: none !important;
+}
 html,
 body {
   margin: 0;
@@ -162,19 +166,24 @@ button {
   opacity: 0.45;
 }
 .led {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--ink-faint);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
+  /* unlit neon: dark glass with a hint of the gas colour */
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 35%, #fff 10%), color-mix(in srgb, var(--accent) 30%, #000) 70%);
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.5),
+    0 0 0 1px color-mix(in srgb, var(--key-lo) 70%, transparent),
+    0 1px 0 color-mix(in srgb, var(--key-hi) 80%, transparent);
   transition: all 0.3s;
 }
 .led.on {
-  background: var(--accent);
+  background: radial-gradient(circle at 40% 35%, #fff 0 18%, color-mix(in srgb, var(--accent) 45%, #fff) 35%, var(--accent) 75%);
   box-shadow:
-    0 0 6px var(--accent),
-    0 0 1px var(--accent),
-    inset 0 -1px 1px rgba(0, 0, 0, 0.2);
+    0 0 4px var(--accent),
+    0 0 10px color-mix(in srgb, var(--accent) 70%, transparent),
+    0 0 18px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--accent) 50%, #000);
 }
 .title {
   margin: 0;
@@ -211,10 +220,11 @@ button {
 .groove i {
   display: block;
   height: 100%;
-  background: var(--accent);
+  /* a lit neon tube: hot white core, coloured gas */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 60%, #fff), #fff 45%, color-mix(in srgb, var(--accent) 70%, #fff) 60%, var(--accent));
   transform-origin: left;
   transform: scaleX(0);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 0 6px var(--accent);
 }
 .times {
   display: flex;
@@ -230,11 +240,11 @@ button {
   border: 0;
   padding: 10px 16px;
   border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
+  background: linear-gradient(var(--key-hi), var(--key) 55%, color-mix(in srgb, var(--key) 85%, var(--key-lo)));
+  color: var(--ink);
   font-weight: 600;
   font-size: 13px;
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 60%, #000), 0 4px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 0 var(--key-lo), 0 6px 12px -4px rgba(0, 0, 0, 0.35), inset 0 1px 0 var(--key-hi);
 }
 
 /* ---------- hardware keys ---------- */
@@ -333,24 +343,36 @@ body.playing .key .i-play {
 body.playing .key .i-pause {
   display: block;
 }
-/* the play key has a little lit window */
-.key-main::after {
-  content: '';
+/* Latching keys (shuffle, play, loop, settings) have a neon lamp set into the face. */
+.lamp {
   position: absolute;
-  top: 7px;
-  right: 8px;
-  width: 4px;
-  height: 4px;
+  top: 6px;
+  right: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--ink-faint);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.4);
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 30%, #fff 10%), color-mix(in srgb, var(--accent) 25%, #000) 70%);
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.55),
+    0 1px 0 color-mix(in srgb, var(--key-hi) 80%, transparent);
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
 }
-body.playing .key-main::after {
-  background: var(--accent);
-  box-shadow: 0 0 5px var(--accent);
+.key[aria-pressed='true'] .lamp {
+  background: radial-gradient(circle at 40% 35%, #fff 0 20%, color-mix(in srgb, var(--accent) 45%, #fff) 38%, var(--accent) 78%);
+  box-shadow:
+    0 0 3px var(--accent),
+    0 0 8px color-mix(in srgb, var(--accent) 75%, transparent),
+    0 0 14px color-mix(in srgb, var(--accent) 35%, transparent);
 }
+.key[data-k='loop'] .one {
+  stroke-width: 1.6;
+}
+/* Latched: the key stays pushed down into the pocket, like a real latching switch. */
 .key.down,
-.key:active {
+.key:active,
+.key[aria-pressed='true'] {
   transform: translateY(2px);
   box-shadow:
     inset 0 1px 2px rgba(0, 0, 0, 0.3),
@@ -358,9 +380,73 @@ body.playing .key-main::after {
     0 0 0 var(--key-lo),
     0 1px 2px rgba(0, 0, 0, calc(0.3 * var(--shadow-k)));
 }
+.key[aria-pressed='true'] {
+  background:
+    var(--grip, none),
+    linear-gradient(calc(var(--la, 225deg) - 90deg), color-mix(in srgb, var(--key-hi) 85%, var(--key)), color-mix(in srgb, var(--key) 92%, #000) 50%, color-mix(in srgb, var(--key) 75%, var(--key-lo)));
+}
+.key[aria-pressed='true'].down,
+.key[aria-pressed='true']:active {
+  transform: translateY(3px);
+}
 .key:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink-soft);
   outline-offset: 3px;
+}
+
+/* ---------- settings: a small round machined button in the top-left corner ---------- */
+.menu {
+  --m: 44px;
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: calc(env(safe-area-inset-left) + 12px);
+  width: var(--m);
+  height: var(--m);
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  cursor: pointer;
+  z-index: 3;
+  background:
+    var(--grip, none),
+    radial-gradient(circle at 50% 50%, transparent 0 58%, rgba(0, 0, 0, 0.05) 59% 60%, transparent 61%),
+    conic-gradient(from var(--la, 225deg), var(--key-hi), var(--key) 25%, var(--key-lo) 50%, var(--key) 75%, var(--key-hi));
+  box-shadow:
+    0 0 0 3px var(--well),
+    0 0 0 4px color-mix(in srgb, var(--key-lo) 60%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--key-hi) 90%, transparent),
+    0 3px 0 var(--key-lo),
+    calc(var(--lx) * -3px) calc(var(--ly) * -3px + 4px) calc(6px * var(--shadow-k) + 2px) rgba(0, 0, 0, calc(0.4 * var(--shadow-k)));
+  transition:
+    transform 0.07s ease-out,
+    box-shadow 0.07s ease-out;
+}
+:root[data-grip='knurl'] .menu {
+  --grip: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.26) 0.7px, rgba(255, 255, 255, 0.16) 1px, transparent 1.4px) 0 0 / 4px 4px;
+}
+.menu svg {
+  width: 46%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--key-hi) 80%, transparent));
+  opacity: 0.85;
+}
+.menu:active,
+.menu[aria-pressed='true'] {
+  transform: translateY(2px);
+  box-shadow:
+    0 0 0 3px var(--well),
+    0 0 0 4px color-mix(in srgb, var(--key-lo) 60%, transparent),
+    inset 0 1px 3px rgba(0, 0, 0, 0.3),
+    0 1px 0 var(--key-lo);
+}
+.menu:focus-visible {
+  outline: 2px solid var(--ink-soft);
+  outline-offset: 5px;
 }
 .plate {
   margin: 0;
@@ -373,13 +459,15 @@ body.playing .key-main::after {
 .status {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 18px);
-  translate: -50% 8px;
+  top: calc(env(safe-area-inset-top) + 20px);
+  translate: -50% -8px;
   margin: 0;
   padding: 9px 14px;
   border-radius: 10px;
-  background: var(--ink);
-  color: var(--body);
+  /* a smoked-glass display window */
+  background: linear-gradient(rgba(30, 31, 34, 0.94), rgba(12, 12, 14, 0.94));
+  color: color-mix(in srgb, var(--accent) 35%, #fff);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 60%, transparent);
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
@@ -512,19 +600,42 @@ body.playing .key-main::after {
   line-height: 1.45;
 }
 .connect-go {
+  position: relative;
   width: 100%;
   height: 52px;
   border: 0;
   border-radius: 14px;
-  background: var(--accent);
-  color: #fff;
+  color: var(--ink);
   font-weight: 600;
   font-size: 16px;
-  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 60%, #000), 0 10px 20px -8px rgba(0, 0, 0, 0.45);
+  letter-spacing: 0.02em;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.22) 0.7px, rgba(255, 255, 255, 0.16) 1px, transparent 1.4px) 0 0 / 4px 4px,
+    linear-gradient(var(--key-hi), var(--key) 50%, color-mix(in srgb, var(--key) 80%, var(--key-lo)));
+  box-shadow:
+    inset 0 1px 0 var(--key-hi),
+    0 4px 0 var(--key-lo),
+    0 12px 22px -10px rgba(0, 0, 0, 0.5);
+}
+.connect-go::before {
+  /* neon lamp: lit, because this is the thing to press */
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 10px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff 0 20%, color-mix(in srgb, var(--accent) 45%, #fff) 38%, var(--accent) 78%);
+  box-shadow:
+    0 0 4px var(--accent),
+    0 0 10px color-mix(in srgb, var(--accent) 70%, transparent);
 }
 .connect-go:active {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 60%, #000);
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.3),
+    0 1px 0 var(--key-lo);
 }
 .connect-stuck {
   margin-top: 16px;
@@ -723,18 +834,25 @@ body.playing .key-main::after {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: linear-gradient(#fff, #dcdcdc);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  /* a turned metal knob */
+  background: conic-gradient(from 225deg, #ffffff, #d4d7db 25%, #8f949a 50%, #d4d7db 75%, #ffffff);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12);
   transition: translate 0.2s;
 }
 .switch:checked {
-  background: var(--accent);
+  /* lit: a neon strip glowing through the slot */
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 70%, #000), color-mix(in srgb, var(--accent) 60%, #fff) 50%, color-mix(in srgb, var(--accent) 70%, #000));
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.35),
+    0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 .switch:checked::after {
   translate: 20px 0;
 }
 input[type='range'] {
-  accent-color: var(--accent);
+  accent-color: var(--key-lo);
   width: 140px;
 }
 .presets {
@@ -771,8 +889,11 @@ input[type='range'] {
 }
 .preset[aria-pressed='true'] {
   box-shadow:
-    0 0 0 2px var(--accent),
-    0 3px 0 rgba(0, 0, 0, 0.15);
+    0 0 0 2px var(--key-hi),
+    0 0 0 3px var(--key-lo),
+    0 0 12px color-mix(in srgb, var(--accent) 55%, transparent),
+    inset 0 2px 4px rgba(0, 0, 0, 0.25);
+  transform: translateY(2px);
 }
 .hint {
   font-size: 13px;
@@ -794,14 +915,22 @@ input[type='range'] {
   cursor: pointer;
 }
 .chip[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--body);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+  /* latched down into the panel */
+  background: linear-gradient(color-mix(in srgb, var(--key) 88%, #000), var(--key));
+  color: var(--ink);
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.3),
+    0 0 0 var(--key-lo);
 }
 .chip.accent {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 60%, #000);
+  background: linear-gradient(var(--key-hi), var(--key));
+  color: var(--ink);
+  box-shadow:
+    0 2px 0 var(--key-lo),
+    0 3px 6px rgba(0, 0, 0, 0.18),
+    0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent),
+    0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .chip:active {
   transform: translateY(1px);
@@ -809,7 +938,7 @@ input[type='range'] {
 .chip:focus-visible,
 .seg button:focus-visible,
 .preset:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink-soft);
   outline-offset: 2px;
 }
 .row {
