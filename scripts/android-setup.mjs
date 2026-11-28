@@ -64,7 +64,7 @@ const fg = `<vector xmlns:android="http://schemas.android.com/apk/res/android" a
   <path android:fillColor="#111113" android:pathData="M50,58m-24,0a24,24 0,1 1,48 0a24,24 0,1 1,-48 0"/>
   <path android:fillColor="#00000000" android:strokeColor="#2A2A2E" android:strokeWidth="1" android:pathData="M50,58m-17,0a17,17 0,1 1,34 0a17,17 0,1 1,-34 0"/>
   <path android:fillColor="#FF5A1F" android:pathData="M50,58m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0"/>
-  <path android:fillColor="#D9DADC" android:pathData="M50,58m-1.8,0a1.8,1.8 0,1 1,3.6 0a1.8,1.8 0,1 1,-3.6 0"/>
+  <path android:fillColor="#E6E8EB" android:pathData="M50,58m-1.8,0a1.8,1.8 0,1 1,3.6 0a1.8,1.8 0,1 1,-3.6 0"/>
   <path android:strokeColor="#8D8F93" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M78,30 L62,62"/>
   <path android:fillColor="#B9BBBF" android:pathData="M78,30m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0"/>
   <path android:fillColor="#FF5A1F" android:pathData="M62,62m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0"/>
@@ -73,7 +73,7 @@ const fg = `<vector xmlns:android="http://schemas.android.com/apk/res/android" a
 mkdirSync(join(res, 'drawable'), { recursive: true })
 writeFileSync(join(res, 'drawable/ic_launcher_foreground.xml'), fg)
 mkdirSync(join(res, 'values'), { recursive: true })
-writeFileSync(join(res, 'values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#D9DADC</color>\n</resources>\n')
+writeFileSync(join(res, 'values/ic_launcher_background.xml'), '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#E6E8EB</color>\n</resources>\n')
 const adaptive = '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@color/ic_launcher_background"/>\n    <foreground android:drawable="@drawable/ic_launcher_foreground"/>\n</adaptive-icon>\n'
 mkdirSync(join(res, 'mipmap-anydpi-v26'), { recursive: true })
 writeFileSync(join(res, 'mipmap-anydpi-v26/ic_launcher.xml'), adaptive)
