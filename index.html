@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#e6e8eb" />
+    <meta name="description" content="Aka Vinyl: a record player for whatever your phone is playing." />
+    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <title>Aka Vinyl</title>
+  </head>
+  <body>
+    <div id="stage" class="stage">
+      <canvas id="deck" aria-label="Turntable. Drag the tonearm onto the record to play. Spin the record either way to scrub."></canvas>
+
+      <section id="hud" class="hud" aria-live="polite">
+        <div id="readout" class="readout">
+          <p id="meta" class="engrave meta"><span id="led" class="led" aria-hidden="true"></span><span id="src">DEMO</span><span class="sep">/</span><span id="rpm">33&#8531; RPM</span></p>
+          <h1 id="title" class="title">No record</h1>
+          <p id="artist" class="artist"></p>
+          <div class="groove" aria-hidden="true"><i id="bar"></i></div>
+          <div class="times"><span id="elapsed">0:00</span><span id="remain">--:--</span></div>
+          <button id="grant" class="grant" type="button" hidden>Allow access to follow your music app</button>
+        </div>
+
+        <nav id="keys" class="keys" aria-label="Controls">
+          <button class="key" data-k="crate" type="button" aria-label="Record crate">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.6" /></svg>
+          </button>
+          <button class="key" data-k="prev" type="button" aria-label="Previous">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v12M18 6l-8 6 8 6z" /></svg>
+          </button>
+          <button class="key key-main" data-k="play" type="button" aria-label="Play">
+            <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" /></svg>
+            <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6v12M16 6v12" /></svg>
+          </button>
+          <button class="key" data-k="next" type="button" aria-label="Next">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v12M6 6l8 6-8 6z" /></svg>
+          </button>
+          <button class="key" data-k="menu" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 16h14" /><circle cx="9" cy="8" r="2" /><circle cx="15" cy="16" r="2" /></svg>
+          </button>
+        </nav>
+        <p class="engrave plate" aria-hidden="true">AKA VINYL</p>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </div>
+
+    <section id="crate" class="crate" hidden aria-label="Record crate">
+      <header class="crate-head">
+        <span class="engrave">CRATE</span>
+        <span id="crate-name" class="crate-name"></span>
+        <button class="chip" data-crate-close type="button">Done</button>
+      </header>
+      <div id="crate-track" class="crate-track" tabindex="0" role="listbox" aria-label="Records. Swipe or use arrow keys."></div>
+      <p class="engrave crate-hint">SWIPE TO BROWSE / TAP TO PLAY ON THE DECK</p>
+    </section>
+
+    <aside id="sheet" class="sheet" hidden aria-label="Settings"></aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
