@@ -14,14 +14,15 @@ import { positionNow, type PlayState, type Source } from './sources/types'
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!
 const native = Capacitor.isNativePlatform()
 const preview = new URLSearchParams(location.search).has('preview')
-const SRC_KEY = 'akavinyl.source'
+// v2: the first version saved 'demo' on every launch, so start everyone fresh on 'any music app'.
+const SRC_KEY = 'akavinyl.source.v2'
 
 let theme: Theme = load()
 apply(theme)
 
 let state: PlayState = { track: null, playing: false, position: 0, at: performance.now(), app: '' }
 let source: Source
-let sourceId: 'demo' | 'phone' = native && !preview && localStorage.getItem(SRC_KEY) === 'phone' ? 'phone' : 'demo'
+let sourceId: 'demo' | 'phone' = native && !preview && localStorage.getItem(SRC_KEY) !== 'demo' ? 'phone' : 'demo'
 let granted = false
 let scrubBase: number | null = null
 let artImg: HTMLImageElement | null = null
@@ -150,7 +151,7 @@ const settingsHost: SettingsHost = {
     },
   },
   useSource: (s) => void switchSource(s),
-  grantAccess: () => void NowPlaying.openAccessSettings(),
+  grantAccess: () => connect(),
   openCrate: () => crate.open(),
   feel: (k) => feel(k),
 }
@@ -166,7 +167,31 @@ const crate = mountCrate($('#crate'), {
   },
   feel: (k) => feel(k),
 })
-$('#grant').addEventListener('click', () => void NowPlaying.openAccessSettings())
+$('#grant').addEventListener('click', () => connect())
+
+// ---------- one-tap connect ----------
+// Android only lets the user grant media access in system settings. Keep it to one tap: a card
+// with a single button that opens Aka Vinyl's own switch, and closes itself once access is on.
+const connectEl = $('#connect')
+const stuckEl = $('#connect-stuck')
+let connectTries = 0
+function showConnect(on: boolean) {
+  connectEl.hidden = !on
+  if (on) $('#connect-go').focus()
+}
+function connect() {
+  connectTries++
+  void NowPlaying.openAccessSettings()
+}
+$('#connect-go').addEventListener('click', () => {
+  feel('press')
+  connect()
+})
+$('#connect-info').addEventListener('click', () => void NowPlaying.openAppInfo())
+$('#connect-skip').addEventListener('click', () => {
+  showConnect(false)
+  void switchSource('demo')
+})
 
 // ---------- display ----------
 const title = $('#title')
@@ -205,7 +230,7 @@ function flash(msg: string) {
 function render() {
   const t = state.track
   title.textContent = t?.title || (sourceId === 'phone' ? 'Nothing playing' : 'No record')
-  artist.textContent = t ? [t.artist, t.album].filter(Boolean).join(' \u00b7 ') : sourceId === 'phone' ? (granted ? 'Start music in any app' : 'Allow access to follow your music app') : ''
+  artist.textContent = t ? [t.artist, t.album].filter(Boolean).join(' \u00b7 ') : sourceId === 'phone' ? (granted ? 'Start music in any app' : 'Tap Connect to follow Spotify or any app') : ''
   srcEl.textContent = (sourceId === 'phone' ? state.app || 'Phone' : 'Demo').toUpperCase()
   rpmEl.textContent = theme.rpm === 33 ? '33\u2153 RPM' : `${theme.rpm} RPM`
   led.classList.toggle('on', state.playing)
@@ -255,7 +280,9 @@ async function switchSource(id: 'demo' | 'phone') {
     granted = (await NowPlaying.hasAccess().catch(() => ({ granted: false }))).granted
     source = new PhoneSource()
     if (granted) await source.start(onState).catch(() => flash('Could not read the player'))
+    showConnect(!granted)
   } else {
+    showConnect(false)
     source = new DemoSource()
     await source.start(onState)
   }
@@ -263,11 +290,17 @@ async function switchSource(id: 'demo' | 'phone') {
   settings.render()
 }
 
-document.addEventListener('visibilitychange', async () => {
+async function recheckAccess() {
   if (document.visibilityState !== 'visible' || sourceId !== 'phone' || granted) return
   granted = (await NowPlaying.hasAccess().catch(() => ({ granted: false }))).granted
-  if (granted) await switchSource('phone')
-})
+  if (granted) {
+    await switchSource('phone')
+    flash('Connected. Play something in any music app')
+  } else if (connectTries > 0) stuckEl.hidden = false
+}
+// Returning from system settings: WebView visibility and Capacitor's resume event, whichever fires.
+document.addEventListener('visibilitychange', () => void recheckAccess())
+document.addEventListener('resume', () => void recheckAccess())
 
 // ---------- system bars and safe areas ----------
 async function tintBars() {
@@ -307,10 +340,7 @@ void switchSource(sourceId).then(() => {
   if (h.has('settings')) settings.open()
   if (h.has('crate')) crate.open()
   if (h.has('play') && !preview) source.play()
-  if (native && sourceId === 'demo' && !localStorage.getItem(SRC_KEY + '.asked')) {
-    localStorage.setItem(SRC_KEY + '.asked', '1')
-    flash('Settings \u2192 Source to follow Spotify or any app')
-  }
+  if (h.has('connect')) showConnect(true)
 })
 requestAnimationFrame(loop)
 

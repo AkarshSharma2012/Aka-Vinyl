@@ -161,9 +161,9 @@ export function mountSettings(sheet: HTMLElement, host: SettingsHost) {
             ? 'In the Android app, Aka Vinyl follows Spotify, YouTube Music, Apple Music, Tidal and any other player through the media notification.'
             : s.granted
               ? 'Following whatever is playing on this phone.'
-              : 'Allow notification access once so Aka Vinyl can see what is playing. Only the current track is read.'
+              : 'Tap Connect and turn on Aka Vinyl. Only the song, artist and cover are read.'
         }</p>
-        ${s.native && !s.granted ? '<button type="button" class="chip accent" data-grant>Allow access</button>' : ''}
+        ${s.native && !s.granted ? '<button type="button" class="chip accent" data-grant>Connect</button>' : ''}
       </section>
       <section class="group"><h3 class="engrave">Theme code</h3>
         <p class="hint">Copy to share or back up your setup. Paste one to load it.</p>

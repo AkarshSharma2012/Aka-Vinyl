@@ -35,6 +35,7 @@ const shots = [
   ['landscape-carbon', '#preset=5&play', L],
   ['settings', '#settings', P],
   ['crate', '#crate', P],
+  ['connect', '#connect', P],
 ]
 // Headless Chrome will not shrink a window below ~500px wide, so phone sizes render inside an
 // exact-size frame on a larger page and the screenshot is taken of that page.

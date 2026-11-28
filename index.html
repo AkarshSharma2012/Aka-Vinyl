@@ -20,7 +20,7 @@
           <p id="artist" class="artist"></p>
           <div class="groove" aria-hidden="true"><i id="bar"></i></div>
           <div class="times"><span id="elapsed">0:00</span><span id="remain">--:--</span></div>
-          <button id="grant" class="grant" type="button" hidden>Allow access to follow your music app</button>
+          <button id="grant" class="grant" type="button" hidden>Connect your music app</button>
         </div>
 
         <nav id="keys" class="keys" aria-label="Controls">
@@ -58,6 +58,20 @@
     </section>
 
     <aside id="sheet" class="sheet" hidden aria-label="Settings"></aside>
+
+    <section id="connect" class="connect" hidden role="dialog" aria-modal="true" aria-labelledby="connect-h">
+      <div class="connect-card">
+        <p class="engrave">AKA VINYL</p>
+        <h2 id="connect-h">Play along with your music</h2>
+        <p class="connect-body">Spotify, YouTube Music or any app. Turn on <b>Aka Vinyl</b> on the next screen, then come back.</p>
+        <button id="connect-go" class="connect-go" type="button">Connect</button>
+        <div id="connect-stuck" class="connect-stuck" hidden>
+          <p>Switch greyed out? Tap below, then <b>&#8942;</b> at the top right, then <b>Allow restricted settings</b>. Then tap Connect again.</p>
+          <button id="connect-info" class="chip" type="button">Open app info</button>
+        </div>
+        <button id="connect-skip" class="connect-skip" type="button">Just play the demo record</button>
+      </div>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
